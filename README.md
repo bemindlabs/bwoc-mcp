@@ -98,6 +98,22 @@ HTTP (public hosting) — requires `--features http` and a bearer token:
 bwoc-mcp --transport http --http-addr 127.0.0.1:8765 --http-token "$BWOC_MCP_TOKEN"
 ```
 
+## Other clients
+
+Setup pages with config samples, and what was and was not tested:
+
+| Client | Works with `bwoc-mcp`? |
+|---|---|
+| [Grok Bot](docs/clients/grok-bot.md) | Over HTTPS only. The Grok CLI works locally over stdio |
+| [Claude Duet](docs/clients/claude-duet.md) | Through Claude Code on the Mac (not tested from Duet), or a custom connector over public HTTPS |
+| [Meta Muse](docs/clients/meta-muse.md) | Muse Code: yes by Meta's docs, not tested. Muse assistant: not confirmed |
+| [OpenBot](docs/clients/openbot.md) | Over stdio by its app code, not tested |
+| [Mind](docs/clients/mind.md) | No. The page has a proposed change for Mind |
+
+> [!WARNING]
+> Read-only is not private. Anyone with the HTTP token can read every agent inbox
+> and every memory entry. See [before you make it reachable from outside](docs/clients/README.md#before-you-make-it-reachable-from-outside).
+
 ## Status
 
 **v1.2.1.** Both transports (**stdio** + **Streamable HTTP** with bearer auth),

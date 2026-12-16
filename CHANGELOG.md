@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Client setup pages** in `docs/clients/` for Grok Bot (and the Grok CLI), Claude Duet, Meta Muse, OpenBot and Mind. Each says what was tested, what comes from official docs and what is unknown. They also state what the HTTP transport exposes when it is read-only: every inbox and memory entry. Docs only, no change to the server.
+
 ## [1.2.1] - 2026-10-14
 
 ### Security
