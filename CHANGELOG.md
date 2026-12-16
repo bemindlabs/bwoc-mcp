@@ -10,7 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
-- **A tool argument can no longer act as a `bwoc` option.** Client values were passed to `bwoc` as plain arguments, so one starting with `--` was read as an option. With `--allow-write`, `bwoc_send` and `bwoc_memory_put` could read any file the server's user can read (`--file=/path`). With no flags, `bwoc_status` returned agent details from another workspace (`--workspace=/path`), and `--all` returned every inbox or memory entry at once. Values now go after `--`, and agent, team, task and entry names that start with `-` are refused. **Update if you serve over HTTP or let a model use the write tools.** If you relied on `--all` as an agent or entry name, call the tool once per name instead.
+- **A tool argument can no longer act as a `bwoc` option.** Client values were passed to `bwoc` as plain arguments, so one starting with `--` was read as an option. With `--allow-write`, `bwoc_send` and `bwoc_memory_put` could read any file the server's user can read (`--file=/path`). With no flags, `bwoc_status` returned agent details from another workspace (`--workspace=/path`), and `--all` returned every inbox or memory entry at once. Values now go after `--`, and agent, team, task and entry names that start with `-` are refused. A `bwoc_run` task that starts with `-` is refused too, because `bwoc` passes it on to the agent's backend. **Update if you serve over HTTP or let a model use the write tools.** If you relied on `--all` as an agent or entry name, call the tool once per name instead.
+- **`bwoc_team_create` can no longer write outside the workspace.** With `--allow-write`, a team id such as `../../x` created a `.toml` file elsewhere. Names that contain `/` or `\`, or are `.` or `..`, are refused in every tool.
 
 ### Fixed
 

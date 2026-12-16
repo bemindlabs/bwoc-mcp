@@ -268,9 +268,33 @@ fn no_tool_argument_reaches_bwoc_as_an_option() {
         }
     }
     assert!(
-        refused >= 15 && contained >= 5,
+        refused >= 16 && contained >= 4,
         "refused {refused}, contained {contained}"
     );
+}
+
+/// `bwoc run` passes the task on to the backend CLI, where `--` from here no
+/// longer helps, so containing it in `--task=` is not enough.
+#[test]
+fn run_task_cannot_be_a_backend_flag() {
+    let res = call_argv(
+        "bwoc_run",
+        serde_json::json!({"agent": "x", "task": "--some-backend-flag"}),
+    );
+    let msg = res["error"]["message"].as_str().unwrap();
+    assert!(msg.contains("`task` cannot start with"), "{msg}");
+}
+
+#[test]
+fn names_cannot_be_paths() {
+    for bad in ["../x", "/abs/x", "a/b", "a\\b", ".."] {
+        let res = call_argv(
+            "bwoc_team_create",
+            serde_json::json!({"team": bad, "members": "x"}),
+        );
+        let msg = res["error"]["message"].as_str().unwrap_or_default();
+        assert!(msg.contains("not a path"), "{bad}: {res}");
+    }
 }
 
 #[test]

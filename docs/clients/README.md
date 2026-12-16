@@ -67,7 +67,9 @@ With no `--allow-*` flag, anyone who holds the token can still read:
 - **Every agent's inbox.** `bwoc_inbox_read` takes any agent name in the workspace.
 - **Every workspace memory entry**, through `bwoc_memory_list` and
   `bwoc_memory_show`.
-- Team tasks, sessions, peers, agent details and absolute paths on your machine.
+- Team tasks, peers, agent details and absolute paths on your machine.
+- **BWOC sessions on the whole machine**, not only this workspace: process id,
+  backend, state and times, through `bwoc_sessions`.
 
 Inboxes and memory often hold customer names, internal plans or pasted
 credentials. With a cloud client, that text goes to the vendor and into chat
@@ -81,9 +83,9 @@ If you still want remote access:
 
 1. Use 1.2.2 or later. In older versions a tool argument could act as a `bwoc`
    option, which reached other workspaces and, with `--allow-write`, other files.
-2. Use a separate workspace with nothing private in it. For a stronger boundary,
-   run the server as a separate OS user or in a container that cannot read your
-   other files.
+2. Use a separate workspace with nothing private in it. This is not full
+   isolation, as `bwoc_sessions` shows. For a real boundary, run the server as a
+   separate OS user or in a container that cannot read your other files.
 3. Do not add `--allow-write`, `--allow-exec` or `--allow-dangerous`.
    `--allow-exec` lets a token holder run agents on your machine.
 4. Use a long random token for each workspace. To revoke it, restart the server

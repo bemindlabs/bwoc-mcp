@@ -34,7 +34,7 @@ pub struct BwocMcp {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct AgentArg {
-    /// Agent path or name, e.g. `agents/agent-yudi` or `yudi`.
+    /// Agent name or id, e.g. `yudi` or `agent-yudi`.
     pub agent: String,
 }
 
@@ -71,7 +71,7 @@ pub struct SendArgs {
 pub struct RunArgs {
     /// Agent name or id to run the task as.
     pub agent: String,
-    /// Task prompt to execute headlessly.
+    /// Task prompt to execute headlessly. Cannot start with `-`.
     pub task: String,
 }
 
@@ -118,14 +118,26 @@ pub struct MemoryPutArgs {
     pub content: String,
 }
 
-/// Refuse an agent, team, task or entry name that looks like an option.
+/// Refuse an agent, team, task or entry name that looks like an option or a path.
 ///
-/// The bridge already keeps such a value from acting as one; this gives the
-/// caller a clear error instead of a puzzling "no agent named '--all'".
+/// The bridge already keeps an option-like value from acting as one; this gives
+/// the caller a clear error. The path check is not redundant: `bwoc team create`
+/// writes `<id>.toml` without checking the id, so `../x` left the workspace.
 fn is_name(field: &str, value: &str) -> Result<(), McpError> {
+    not_an_option(field, value)?;
+    if value.contains(['/', '\\']) || value == "." || value == ".." {
+        return Err(McpError::invalid_params(
+            format!("`{field}` must be a name, not a path"),
+            None,
+        ));
+    }
+    Ok(())
+}
+
+fn not_an_option(field: &str, value: &str) -> Result<(), McpError> {
     if value.starts_with('-') {
         return Err(McpError::invalid_params(
-            format!("`{field}` must be a name; it cannot start with `-`"),
+            format!("`{field}` cannot start with `-`"),
             None,
         ));
     }
@@ -384,6 +396,9 @@ impl BwocMcp {
         self.gate_exec()?;
         // `bwoc run --task <TASK> <AGENT>` — task is a flag, agent positional.
         is_name("agent", &agent)?;
+        // `bwoc run` hands the task to the agent's backend as a bare argument
+        // (`claude -p <task>`), so here a leading `-` would set backend flags.
+        not_an_option("task", &task)?;
         let task = format!("--task={task}");
         self.json_tool(&["run", &task], &[&agent]).await
     }
