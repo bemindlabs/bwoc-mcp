@@ -6,7 +6,8 @@
 //! Here the stub forwards each argv to the real CLI with `--help` appended:
 //! clap still parses every subcommand and flag first — an unknown one exits 2 —
 //! but nothing runs, so mutating and lifecycle tools are checked safely with
-//! placeholder arguments and no workspace fixtures.
+//! placeholder arguments and no workspace fixtures. The stub drops the `--` that
+//! separates client values, because `--help` after it would be an operand.
 //!
 //! Runs only when `BWOC_CONTRACT_BIN` names the `bwoc` to check (CI installs
 //! the latest release); skipped otherwise.
@@ -23,7 +24,7 @@ fn forwarding_stub(dir: &std::path::Path, real: &str) -> std::path::PathBuf {
     std::fs::write(
         &path,
         format!(
-            "#!/bin/sh\n\"{real}\" \"$@\" --help >/dev/null 2>\"{err}\" || {{ cat \"{err}\" >&2; exit 2; }}\necho '{{}}'\n",
+            "#!/bin/sh\nfor a do shift; [ \"$a\" = -- ] || set -- \"$@\" \"$a\"; done\n\"{real}\" \"$@\" --help >/dev/null 2>\"{err}\" || {{ cat \"{err}\" >&2; exit 2; }}\necho '{{}}'\n",
             err = err.display()
         ),
     )

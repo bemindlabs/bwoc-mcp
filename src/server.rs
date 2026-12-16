@@ -118,6 +118,20 @@ pub struct MemoryPutArgs {
     pub content: String,
 }
 
+/// Refuse an agent, team, task or entry name that looks like an option.
+///
+/// The bridge already keeps such a value from acting as one; this gives the
+/// caller a clear error instead of a puzzling "no agent named '--all'".
+fn is_name(field: &str, value: &str) -> Result<(), McpError> {
+    if value.starts_with('-') {
+        return Err(McpError::invalid_params(
+            format!("`{field}` must be a name; it cannot start with `-`"),
+            None,
+        ));
+    }
+    Ok(())
+}
+
 // ---- tools -----------------------------------------------------------------
 
 #[tool_router]
@@ -149,7 +163,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_list(&self) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["list"]).await
+        self.json_tool(&["list"], &[]).await
     }
 
     #[tool(
@@ -160,7 +174,8 @@ impl BwocMcp {
         &self,
         Parameters(AgentArg { agent }): Parameters<AgentArg>,
     ) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["status", &agent]).await
+        is_name("agent", &agent)?;
+        self.json_tool(&["status"], &[&agent]).await
     }
 
     #[tool(
@@ -168,7 +183,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_info(&self) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["info"]).await
+        self.json_tool(&["info"], &[]).await
     }
 
     #[tool(
@@ -176,7 +191,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_fleet(&self) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["fleet", "health"]).await
+        self.json_tool(&["fleet", "health"], &[]).await
     }
 
     #[tool(
@@ -184,7 +199,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_sessions(&self) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["sessions"]).await
+        self.json_tool(&["sessions"], &[]).await
     }
 
     #[tool(
@@ -195,7 +210,8 @@ impl BwocMcp {
         &self,
         Parameters(AgentArg { agent }): Parameters<AgentArg>,
     ) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["trust", &agent]).await
+        is_name("agent", &agent)?;
+        self.json_tool(&["trust"], &[&agent]).await
     }
 
     #[tool(
@@ -204,7 +220,7 @@ impl BwocMcp {
     )]
     async fn bwoc_team_list(&self) -> Result<CallToolResult, McpError> {
         // `team list` has no --json twin; return its text layout.
-        self.text_tool(&["team", "list"]).await
+        self.text_tool(&["team", "list"], &[]).await
     }
 
     #[tool(
@@ -215,7 +231,8 @@ impl BwocMcp {
         &self,
         Parameters(TeamArg { team }): Parameters<TeamArg>,
     ) -> Result<CallToolResult, McpError> {
-        self.json_tool(&["task", "list", &team]).await
+        is_name("team", &team)?;
+        self.json_tool(&["task", "list"], &[&team]).await
     }
 
     #[tool(
@@ -226,12 +243,11 @@ impl BwocMcp {
         &self,
         Parameters(InboxArgs { agent, limit }): Parameters<InboxArgs>,
     ) -> Result<CallToolResult, McpError> {
-        let mut args: Vec<String> = vec!["inbox".into(), agent];
-        if let Some(n) = limit {
-            args.push("--limit".into());
-            args.push(n.to_string());
-        }
-        self.json_owned(args).await
+        is_name("agent", &agent)?;
+        let limit = limit.map(|n| format!("--limit={n}"));
+        let mut args = vec!["inbox"];
+        args.extend(limit.as_deref());
+        self.json_tool(&args, &[&agent]).await
     }
 
     #[tool(
@@ -239,7 +255,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_memory_list(&self) -> Result<CallToolResult, McpError> {
-        self.text_tool(&["memory", "list"]).await
+        self.text_tool(&["memory", "list"], &[]).await
     }
 
     #[tool(
@@ -250,7 +266,8 @@ impl BwocMcp {
         &self,
         Parameters(MemoryShowArgs { name }): Parameters<MemoryShowArgs>,
     ) -> Result<CallToolResult, McpError> {
-        self.text_tool(&["memory", "show", &name]).await
+        is_name("name", &name)?;
+        self.text_tool(&["memory", "show"], &[&name]).await
     }
 
     #[tool(
@@ -258,7 +275,7 @@ impl BwocMcp {
         annotations(read_only_hint = true)
     )]
     async fn bwoc_peer_list(&self) -> Result<CallToolResult, McpError> {
-        self.text_tool(&["peer", "list"]).await
+        self.text_tool(&["peer", "list"], &[]).await
     }
 
     // ====================== WRITE (--allow-write) ======================
@@ -272,7 +289,8 @@ impl BwocMcp {
         Parameters(SendArgs { agent, message }): Parameters<SendArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        self.text_tool(&["send", &agent, &message]).await
+        is_name("agent", &agent)?;
+        self.text_tool(&["send"], &[&agent, &message]).await
     }
 
     #[tool(
@@ -284,12 +302,11 @@ impl BwocMcp {
         Parameters(TaskAddArgs { team, title, deps }): Parameters<TaskAddArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        let mut args: Vec<String> = vec!["task".into(), "add".into(), team, title];
-        if let Some(d) = deps {
-            args.push("--deps".into());
-            args.push(d);
-        }
-        self.json_owned(args).await
+        is_name("team", &team)?;
+        let deps = deps.map(|d| format!("--deps={d}"));
+        let mut args = vec!["task", "add"];
+        args.extend(deps.as_deref());
+        self.json_tool(&args, &[&team, &title]).await
     }
 
     #[tool(
@@ -301,7 +318,11 @@ impl BwocMcp {
         Parameters(TaskClaimArgs { team, task, agent }): Parameters<TaskClaimArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        self.json_tool(&["task", "claim", "--as", &agent, &team, &task])
+        is_name("team", &team)?;
+        is_name("task", &task)?;
+        is_name("agent", &agent)?;
+        let claimant = format!("--as={agent}");
+        self.json_tool(&["task", "claim", &claimant], &[&team, &task])
             .await
     }
 
@@ -314,7 +335,11 @@ impl BwocMcp {
         Parameters(TaskClaimArgs { team, task, agent }): Parameters<TaskClaimArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        self.json_tool(&["task", "complete", "--as", &agent, &team, &task])
+        is_name("team", &team)?;
+        is_name("task", &task)?;
+        is_name("agent", &agent)?;
+        let claimant = format!("--as={agent}");
+        self.json_tool(&["task", "complete", &claimant], &[&team, &task])
             .await
     }
 
@@ -327,7 +352,9 @@ impl BwocMcp {
         Parameters(TeamCreateArgs { team, members }): Parameters<TeamCreateArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        self.text_tool(&["team", "create", &team, "--members", &members])
+        is_name("team", &team)?;
+        let members = format!("--members={members}");
+        self.text_tool(&["team", "create", &members], &[&team])
             .await
     }
 
@@ -340,7 +367,8 @@ impl BwocMcp {
         Parameters(MemoryPutArgs { name, content }): Parameters<MemoryPutArgs>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
-        self.text_tool(&["memory", "put", &name, &content]).await
+        is_name("name", &name)?;
+        self.text_tool(&["memory", "put"], &[&name, &content]).await
     }
 
     // ====================== EXEC (--allow-exec) ======================
@@ -355,7 +383,9 @@ impl BwocMcp {
     ) -> Result<CallToolResult, McpError> {
         self.gate_exec()?;
         // `bwoc run --task <TASK> <AGENT>` — task is a flag, agent positional.
-        self.json_tool(&["run", &agent, "--task", &task]).await
+        is_name("agent", &agent)?;
+        let task = format!("--task={task}");
+        self.json_tool(&["run", &task], &[&agent]).await
     }
 
     // ====================== DANGEROUS (--allow-dangerous) ======================
@@ -369,7 +399,8 @@ impl BwocMcp {
         Parameters(NameArg { name }): Parameters<NameArg>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_dangerous()?;
-        self.json_tool(&["new", &name]).await
+        is_name("name", &name)?;
+        self.json_tool(&["new"], &[&name]).await
     }
 
     #[tool(
@@ -382,7 +413,8 @@ impl BwocMcp {
     ) -> Result<CallToolResult, McpError> {
         self.gate_dangerous()?;
         // `--yes` is mandatory for scripted/non-TTY destructive ops with --json.
-        self.json_tool(&["retire", &name, "--yes"]).await
+        is_name("name", &name)?;
+        self.json_tool(&["retire", "--yes"], &[&name]).await
     }
 
     #[tool(
@@ -394,7 +426,8 @@ impl BwocMcp {
         Parameters(NameArg { name }): Parameters<NameArg>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_dangerous()?;
-        self.json_tool(&["start", &name, "--yes"]).await
+        is_name("name", &name)?;
+        self.json_tool(&["start", "--yes"], &[&name]).await
     }
 
     #[tool(
@@ -406,13 +439,20 @@ impl BwocMcp {
         Parameters(NameArg { name }): Parameters<NameArg>,
     ) -> Result<CallToolResult, McpError> {
         self.gate_dangerous()?;
-        self.json_tool(&["stop", &name, "--yes"]).await
+        is_name("name", &name)?;
+        self.json_tool(&["stop", "--yes"], &[&name]).await
     }
 
     // ---- internals ---------------------------------------------------------
 
-    async fn json_tool(&self, args: &[&str]) -> Result<CallToolResult, McpError> {
-        match self.bridge.json(args).await {
+    /// `args` is fixed text; every client-supplied value goes in `operands`, or
+    /// in an `--option=value` token so it stays that option's value.
+    async fn json_tool(
+        &self,
+        args: &[&str],
+        operands: &[&str],
+    ) -> Result<CallToolResult, McpError> {
+        match self.bridge.json(args, operands).await {
             Ok(v) => Ok(CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&v).unwrap_or_else(|_| v.to_string()),
             )])),
@@ -420,13 +460,12 @@ impl BwocMcp {
         }
     }
 
-    async fn json_owned(&self, args: Vec<String>) -> Result<CallToolResult, McpError> {
-        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        self.json_tool(&refs).await
-    }
-
-    async fn text_tool(&self, args: &[&str]) -> Result<CallToolResult, McpError> {
-        match self.bridge.text(args).await {
+    async fn text_tool(
+        &self,
+        args: &[&str],
+        operands: &[&str],
+    ) -> Result<CallToolResult, McpError> {
+        match self.bridge.text(args, operands).await {
             Ok(s) => Ok(CallToolResult::success(vec![ContentBlock::text(s)])),
             Err(e) => Err(McpError::internal_error(e.to_string(), None)),
         }
@@ -513,7 +552,7 @@ impl ServerHandler for BwocMcp {
         };
         let value = self
             .bridge
-            .json(args)
+            .json(args, &[])
             .await
             .map_err(|e| McpError::internal_error(e.to_string(), None))?;
         let text = serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string());

@@ -21,7 +21,7 @@ fn write_stub_bwoc(dir: &std::path::Path) -> std::path::PathBuf {
 # Minimal stub: route by first arg. Ignores the trailing --json the server adds.
 case "$1" in
   list) echo '{"agents":[{"id":"agent-test","status":"active","role":"tester"}]}' ;;
-  send) echo "sent to $2" ;;
+  send) shift; [ "$1" = -- ] && echo "sent to $2" ;;
   *)    echo '{}' ;;
 esac
 "#,
@@ -44,8 +44,7 @@ fn drive(extra_args: &[&str], requests: &[&str]) -> Vec<serde_json::Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_bwoc-mcp"))
         .arg("--workspace")
         .arg(tmp.path())
-        .arg("--bwoc-bin")
-        .arg(&stub)
+        .env("BWOC_BIN", &stub)
         .args(extra_args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -183,4 +182,104 @@ fn write_tool_runs_with_allow_write() {
         text.contains("sent to yudi"),
         "stub send output not surfaced: {res}"
     );
+}
+
+/// A stub that answers with its own argv, one JSON string per argument.
+fn argv_stub() -> (tempfile::TempDir, String) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("argv");
+    std::fs::write(
+        &path,
+        "#!/bin/sh\nprintf '['; s=\nfor a do printf '%s\"%s\"' \"$s\" \"$a\"; s=,; done\nprintf ']'\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let bin = path.to_str().unwrap().to_string();
+    (dir, bin)
+}
+
+const ALL_TIERS: [&str; 3] = ["--allow-write", "--allow-exec", "--allow-dangerous"];
+
+/// Call one tool against the argv stub.
+fn call_argv(tool: &str, arguments: serde_json::Value) -> serde_json::Value {
+    let (_dir, bin) = argv_stub();
+    let call = serde_json::json!({
+        "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+        "params": {"name": tool, "arguments": arguments}
+    })
+    .to_string();
+    let mut extra = vec!["--bwoc-bin", bin.as_str()];
+    extra.extend(ALL_TIERS);
+    let msgs = drive(&extra, &[INIT, INITED, &call]);
+    by_id(&msgs, 9).expect("tool response").clone()
+}
+
+/// Every string argument of every tool, sent as an option: it must be refused,
+/// or reach `bwoc` after `--` or inside one `--option=value` token. Walks
+/// `tools/list`, so a new tool is covered without editing this test.
+#[test]
+fn no_tool_argument_reaches_bwoc_as_an_option() {
+    const EVIL: &str = "--workspace=/other";
+    let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#;
+    let msgs = drive(&[], &[INIT, INITED, list]);
+    let tools = by_id(&msgs, 2).unwrap()["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let (mut refused, mut contained) = (0, 0);
+    for tool in &tools {
+        let name = tool["name"].as_str().unwrap();
+        let Some(props) = tool["inputSchema"]["properties"].as_object() else {
+            continue;
+        };
+        let strings: Vec<&String> = props
+            .iter()
+            .filter(|(_, p)| p["type"].to_string().contains("string"))
+            .map(|(k, _)| k)
+            .collect();
+        for target in &strings {
+            let args: serde_json::Map<_, _> = strings
+                .iter()
+                .map(|k| {
+                    let v = if k == target { EVIL } else { "x" };
+                    (k.to_string(), v.into())
+                })
+                .collect();
+            let res = call_argv(name, args.into());
+            if let Some(err) = res.get("error") {
+                let msg = err["message"].as_str().unwrap();
+                assert!(msg.contains("cannot start with"), "{name}.{target}: {msg}");
+                refused += 1;
+                continue;
+            }
+            let text = res["result"]["content"][0]["text"].as_str().unwrap();
+            let argv: Vec<String> = serde_json::from_str(text).unwrap();
+            assert!(
+                argv.iter().any(|a| a.contains(EVIL)),
+                "{name}.{target} never reached bwoc: {argv:?}"
+            );
+            let options = argv.split(|a| a == "--").next().unwrap();
+            assert!(
+                !options.iter().any(|a| a == EVIL),
+                "{name}.{target} is read as an option: {argv:?}"
+            );
+            contained += 1;
+        }
+    }
+    assert!(
+        refused >= 15 && contained >= 5,
+        "refused {refused}, contained {contained}"
+    );
+}
+
+#[test]
+fn free_text_may_start_with_a_dash() {
+    let res = call_argv(
+        "bwoc_memory_put",
+        serde_json::json!({"name": "list", "content": "- item"}),
+    );
+    let text = res["result"]["content"][0]["text"].as_str().unwrap();
+    let argv: Vec<String> = serde_json::from_str(text).unwrap();
+    assert_eq!(argv, ["memory", "put", "--", "list", "- item"]);
 }
