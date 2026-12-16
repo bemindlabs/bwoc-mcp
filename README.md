@@ -92,10 +92,10 @@ Or wire it by hand (and the only way to enable the write/exec tiers today — ad
 }
 ```
 
-HTTP (public hosting) — requires `--features http` and a bearer token:
+HTTP (public hosting) — requires `--features http` and a bearer token, read from `BWOC_MCP_TOKEN` so that it does not show in the process list:
 
 ```bash
-bwoc-mcp --transport http --http-addr 127.0.0.1:8765 --http-token "$BWOC_MCP_TOKEN"
+bwoc-mcp --transport http --http-addr 127.0.0.1:8765
 ```
 
 ## Other clients
