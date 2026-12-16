@@ -287,7 +287,11 @@ fn run_task_cannot_be_a_backend_flag() {
 
 #[test]
 fn names_cannot_be_paths() {
-    for bad in ["../x", "/abs/x", "a/b", "a\\b", "..", "D:x"] {
+    let mut names = vec!["../x", "/abs/x", "a/b", "a\\b", ".."];
+    if cfg!(windows) {
+        names.push("D:x");
+    }
+    for bad in names {
         let res = call_argv(
             "bwoc_team_create",
             serde_json::json!({"team": bad, "members": "x"}),
@@ -295,6 +299,15 @@ fn names_cannot_be_paths() {
         let msg = res["error"]["message"].as_str().unwrap_or_default();
         assert!(msg.contains("not a path"), "{bad}: {res}");
     }
+}
+
+#[cfg(not(windows))]
+#[test]
+fn names_may_contain_a_colon() {
+    let res = call_argv("bwoc_memory_show", serde_json::json!({"name": "adr:001"}));
+    let text = res["result"]["content"][0]["text"].as_str().unwrap();
+    let argv: Vec<String> = serde_json::from_str(text).unwrap();
+    assert_eq!(argv.last().unwrap(), "adr:001");
 }
 
 #[test]

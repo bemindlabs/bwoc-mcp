@@ -118,15 +118,16 @@ pub struct MemoryPutArgs {
     pub content: String,
 }
 
-/// Refuse an agent, team, task or entry name that looks like an option or a path.
+/// Refuse an agent, team or entry name that looks like an option or a path.
 ///
 /// The bridge already keeps an option-like value from acting as one; this gives
 /// the caller a clear error. The path check is not redundant: `bwoc team create`
-/// writes `<id>.toml` without checking the id, so `../x` left the workspace (and
-/// on Windows `D:x` would).
+/// writes `<id>.toml` without checking the id, so `../x` left the workspace. On
+/// Windows `D:x` would too; elsewhere `:` is an ordinary character (`adr:001`).
 fn is_name(field: &str, value: &str) -> Result<(), McpError> {
     not_an_option(field, value)?;
-    if value.contains(['/', '\\', ':']) || value == "." || value == ".." {
+    let drive = cfg!(windows) && value.contains(':');
+    if value.contains(['/', '\\']) || drive || value == "." || value == ".." {
         return Err(McpError::invalid_params(
             format!("`{field}` must be a name, not a path"),
             None,
