@@ -1,7 +1,8 @@
 # Client setup
 
 How to use `bwoc-mcp` from specific MCP clients, and where that is not possible.
-Checked on 2026-12-16 against `bwoc-mcp` 1.2.1.
+Checked on 2026-12-16 against `bwoc-mcp` 1.2.1; the
+isolation facts below were rechecked against 1.2.2.
 
 | Client | Can it use `bwoc-mcp`? | How | Tested here |
 |---|---|---|---|
@@ -34,12 +35,12 @@ call to one that is off is refused with the name of the flag that enables it.
 
 ## What the HTTP transport accepts
 
-| Question | Answer in 1.2.1 |
+| Question | Answer in 1.2.2 |
 |---|---|
 | Authentication | One fixed token, sent as `Authorization: Bearer <token>`. `Bearer` is case-sensitive |
 | OAuth, `x-api-key`, a token in the URL | Not supported. A request without the right header gets `401` |
 | Different tokens or rights per person | No. Everyone who has the token has the same access |
-| Workspaces | One per process, but this is not a security boundary (see below). Run one process, port and token for each workspace |
+| Workspaces | One per process. Run one process, port and token for each workspace |
 | TLS | None. It speaks plain HTTP, so HTTPS must come from a proxy in front |
 | `Host` and `Origin` from a proxy | Accepted when a token is set |
 
@@ -63,16 +64,10 @@ The endpoint is `/mcp`.
 **Read-only protects the workspace from changes. It does not keep it private.**
 With no `--allow-*` flag, anyone who holds the token can still read:
 
-- **Every agent's inbox.** `bwoc_inbox_read` takes any agent name, and also
-  `--all`, which returns every inbox at once.
+- **Every agent's inbox.** `bwoc_inbox_read` takes any agent name in the workspace.
 - **Every workspace memory entry**, through `bwoc_memory_list` and
   `bwoc_memory_show`.
 - Team tasks, sessions, peers, agent details and absolute paths on your machine.
-- **Agent status in other workspaces on the same machine.** `bwoc_status` passes
-  its `agent` value to `bwoc` unchecked, so `--workspace=/path/to/other` is read as
-  an option. In tests this returned another workspace's agent details. The same
-  trick did not return inboxes, memory, tasks or trust profiles from the other
-  workspace, and no read tool changed a file.
 
 Inboxes and memory often hold customer names, internal plans or pasted
 credentials. With a cloud client, that text goes to the vendor and into chat
@@ -84,13 +79,15 @@ send mail or edit files.
 
 If you still want remote access:
 
-1. Use a separate workspace with nothing private in it, and run the server as a
-   separate OS user or in a container that cannot read your other workspaces. A
-   separate workspace alone does not isolate it.
-2. Do not add `--allow-write`, `--allow-exec` or `--allow-dangerous`.
+1. Use 1.2.2 or later. In older versions a tool argument could act as a `bwoc`
+   option, which reached other workspaces and, with `--allow-write`, other files.
+2. Use a separate workspace with nothing private in it. For a stronger boundary,
+   run the server as a separate OS user or in a container that cannot read your
+   other files.
+3. Do not add `--allow-write`, `--allow-exec` or `--allow-dangerous`.
    `--allow-exec` lets a token holder run agents on your machine.
-3. Use a long random token for each workspace. To revoke it, restart the server
+4. Use a long random token for each workspace. To revoke it, restart the server
    with a new one.
-4. Prefer a private network to a public address. If it must be public, limit the
+5. Prefer a private network to a public address. If it must be public, limit the
    proxy to the vendor's published IP ranges. `bwoc-mcp` has no rate limiting.
-5. Do not use `--http-insecure` behind a proxy. It removes the token check.
+6. Do not use `--http-insecure` behind a proxy. It removes the token check.

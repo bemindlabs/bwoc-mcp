@@ -6,9 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-16
+
+### Security
+
+- **A tool argument can no longer act as a `bwoc` option.** Client values were passed to `bwoc` as plain arguments, so one starting with `--` was read as an option. With `--allow-write`, `bwoc_send` and `bwoc_memory_put` could read any file the server's user can read (`--file=/path`). With no flags, `bwoc_status` returned agent details from another workspace (`--workspace=/path`), and `--all` returned every inbox or memory entry at once. Values now go after `--`, and agent, team, task and entry names that start with `-` are refused. **Update if you serve over HTTP or let a model use the write tools.** If you relied on `--all` as an agent or entry name, call the tool once per name instead.
+
+### Fixed
+
+- Messages, memory content and task titles that start with `-`, such as a Markdown list, are accepted.
+
 ### Added
 
-- **Client setup pages** in `docs/clients/` for Grok Bot (and the Grok CLI), Claude Duet, Meta Muse, OpenBot and Mind. Each says what was tested, what comes from official docs and what is unknown. They also state what the HTTP transport exposes when it is read-only: every inbox and memory entry, and agent status in other workspaces on the same machine. Docs only, no change to the server.
+- **Client setup pages** in `docs/clients/` for Grok Bot (and the Grok CLI), Claude Duet, Meta Muse, OpenBot and Mind. Each says what was tested, what comes from official docs and what is unknown. They also state what the HTTP transport exposes when it is read-only: every inbox and memory entry.
 
 ## [1.2.1] - 2026-10-14
 
@@ -94,7 +104,8 @@ workspace to any MCP client.
 - team/task tools route through shell-out (`bwoc task … --json`) by design, to
   keep this public adapter decoupled from the framework's on-disk layout.
 
-[Unreleased]: https://github.com/bemindlabs/bwoc-mcp/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/bemindlabs/bwoc-mcp/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/bemindlabs/bwoc-mcp/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/bemindlabs/bwoc-mcp/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/bemindlabs/bwoc-mcp/releases/tag/v1.2.0
 [1.1.2]: https://github.com/bemindlabs/bwoc-mcp/releases/tag/v1.1.2
