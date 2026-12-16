@@ -287,7 +287,7 @@ fn run_task_cannot_be_a_backend_flag() {
 
 #[test]
 fn names_cannot_be_paths() {
-    for bad in ["../x", "/abs/x", "a/b", "a\\b", ".."] {
+    for bad in ["../x", "/abs/x", "a/b", "a\\b", "..", "D:x"] {
         let res = call_argv(
             "bwoc_team_create",
             serde_json::json!({"team": bad, "members": "x"}),
@@ -295,6 +295,17 @@ fn names_cannot_be_paths() {
         let msg = res["error"]["message"].as_str().unwrap_or_default();
         assert!(msg.contains("not a path"), "{bad}: {res}");
     }
+}
+
+#[test]
+fn task_ids_may_contain_a_slash() {
+    let res = call_argv(
+        "bwoc_task_claim",
+        serde_json::json!({"team": "t", "task": "feat/login", "agent": "x"}),
+    );
+    let text = res["result"]["content"][0]["text"].as_str().unwrap();
+    let argv: Vec<String> = serde_json::from_str(text).unwrap();
+    assert_eq!(argv[argv.len() - 2..], ["t", "feat/login"]);
 }
 
 #[test]

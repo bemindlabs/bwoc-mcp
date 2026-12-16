@@ -122,10 +122,11 @@ pub struct MemoryPutArgs {
 ///
 /// The bridge already keeps an option-like value from acting as one; this gives
 /// the caller a clear error. The path check is not redundant: `bwoc team create`
-/// writes `<id>.toml` without checking the id, so `../x` left the workspace.
+/// writes `<id>.toml` without checking the id, so `../x` left the workspace (and
+/// on Windows `D:x` would).
 fn is_name(field: &str, value: &str) -> Result<(), McpError> {
     not_an_option(field, value)?;
-    if value.contains(['/', '\\']) || value == "." || value == ".." {
+    if value.contains(['/', '\\', ':']) || value == "." || value == ".." {
         return Err(McpError::invalid_params(
             format!("`{field}` must be a name, not a path"),
             None,
@@ -331,7 +332,8 @@ impl BwocMcp {
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
         is_name("team", &team)?;
-        is_name("task", &task)?;
+        // A key inside tasks.jsonl, never a file name: `feat/login` is valid.
+        not_an_option("task", &task)?;
         is_name("agent", &agent)?;
         let claimant = format!("--as={agent}");
         self.json_tool(&["task", "claim", &claimant], &[&team, &task])
@@ -348,7 +350,8 @@ impl BwocMcp {
     ) -> Result<CallToolResult, McpError> {
         self.gate_write()?;
         is_name("team", &team)?;
-        is_name("task", &task)?;
+        // A key inside tasks.jsonl, never a file name: `feat/login` is valid.
+        not_an_option("task", &task)?;
         is_name("agent", &agent)?;
         let claimant = format!("--as={agent}");
         self.json_tool(&["task", "complete", &claimant], &[&team, &task])
