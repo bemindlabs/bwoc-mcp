@@ -647,3 +647,18 @@ impl ServerHandler for BwocMcp {
         Ok(GetPromptResult::new(messages).into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::is_name;
+
+    /// A unit test, because the stdio tests need a POSIX stub and do not run on
+    /// Windows, the one platform where `D:x` is a path.
+    #[test]
+    fn colon_is_refused_only_on_windows() {
+        assert_eq!(is_name("team", "D:x").is_err(), cfg!(windows));
+        assert!(is_name("team", "a\\b").is_err());
+        assert!(is_name("team", "../x").is_err());
+        assert!(is_name("team", "core-team").is_ok());
+    }
+}
