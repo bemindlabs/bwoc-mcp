@@ -45,6 +45,7 @@ fn drive(extra_args: &[&str], requests: &[&str]) -> Vec<serde_json::Value> {
         .arg("--workspace")
         .arg(tmp.path())
         .env("BWOC_BIN", &stub)
+        .env("BWOC_MCP_TOKEN", "synthetic")
         .args(extra_args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -325,4 +326,43 @@ fn free_text_may_start_with_a_dash() {
     let text = res["result"]["content"][0]["text"].as_str().unwrap();
     let argv: Vec<String> = serde_json::from_str(text).unwrap();
     assert_eq!(argv, ["memory", "put", "--", "list", "- item"]);
+}
+
+#[test]
+fn http_token_is_not_passed_to_bwoc() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let stub = dir.path().join("bwoc");
+    // Reports only whether each variable is set. `drive` sets the token.
+    std::fs::write(
+        &stub,
+        r#"#!/bin/sh
+echo "{\"token\":\"${BWOC_MCP_TOKEN+set}\",\"workspace\":\"${BWOC_WORKSPACE+set}\"}"
+"#,
+    )
+    .unwrap();
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let call = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"bwoc_list","arguments":{}}}"#;
+    let msgs = drive(
+        &["--bwoc-bin", stub.to_str().unwrap()],
+        &[INIT, INITED, call],
+    );
+    let res = by_id(&msgs, 3).unwrap();
+    let text = res["result"]["content"][0]["text"].as_str().unwrap();
+    let env: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert_eq!(env["workspace"], "set", "{text}");
+    assert_eq!(env["token"], "", "{text}");
+}
+
+#[test]
+fn help_does_not_print_the_http_token() {
+    let out = Command::new(env!("CARGO_BIN_EXE_bwoc-mcp"))
+        .arg("--help")
+        .env("BWOC_MCP_TOKEN", "synthetic-value")
+        .output()
+        .unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("BWOC_MCP_TOKEN"), "{help}");
+    assert!(!help.contains("synthetic-value"), "{help}");
 }

@@ -79,6 +79,9 @@ impl Bridge {
             .args(argv(args, json, operands))
             // Keep the workspace explicit so the child never guesses.
             .env("BWOC_WORKSPACE", &self.workspace)
+            // The HTTP bearer token is for this server only. `bwoc run` starts
+            // agents that can read and print their environment.
+            .env_remove("BWOC_MCP_TOKEN")
             .output()
             .await
             .map_err(|source| ShellError::Spawn {
