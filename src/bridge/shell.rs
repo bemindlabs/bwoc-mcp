@@ -33,50 +33,62 @@ pub enum ShellError {
     },
 }
 
+/// Build the argv for one `bwoc` call.
+///
+/// `operands` are values that came from the MCP client. They go after `--`, so
+/// `bwoc` can never read one as an option: without it, `--workspace=/other` or
+/// `--file=/etc/hosts` in a tool argument changes what the command does.
+fn argv<'a>(args: &[&'a str], json: bool, operands: &[&'a str]) -> Vec<&'a str> {
+    let mut argv = args.to_vec();
+    if json {
+        argv.push("--json");
+    }
+    if !operands.is_empty() {
+        argv.push("--");
+        argv.extend_from_slice(operands);
+    }
+    argv
+}
+
 impl Bridge {
-    /// Run `bwoc <args...> --json` in the workspace and parse stdout as JSON.
-    pub async fn json(&self, args: &[&str]) -> Result<Value, ShellError> {
-        let verb = args.first().copied().unwrap_or("").to_string();
-        let mut cmd = Command::new(&self.bwoc_bin);
-        cmd.current_dir(&self.workspace)
-            .args(args)
-            .arg("--json")
-            // Keep the workspace explicit so the child never guesses.
-            .env("BWOC_WORKSPACE", &self.workspace);
-
-        let out = cmd.output().await.map_err(|source| ShellError::Spawn {
-            bin: self.bwoc_bin.clone(),
+    /// Run `bwoc <args...> --json [-- <operands...>]` in the workspace and parse
+    /// stdout as JSON. Client-supplied values belong in `operands`.
+    pub async fn json(&self, args: &[&str], operands: &[&str]) -> Result<Value, ShellError> {
+        let raw = self.run(args, true, operands).await?;
+        serde_json::from_str(&raw).map_err(|source| ShellError::Json {
+            verb: args.first().copied().unwrap_or("").to_string(),
             source,
-        })?;
-
-        if !out.status.success() {
-            return Err(ShellError::NonZero {
-                verb,
-                code: out.status.code().unwrap_or(-1),
-                stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
-            });
-        }
-
-        let raw = String::from_utf8_lossy(&out.stdout).to_string();
-        serde_json::from_str(&raw).map_err(|source| ShellError::Json { verb, source, raw })
+            raw,
+        })
     }
 
-    /// Run `bwoc <args...>` for verbs without a `--json` twin; return stdout.
-    pub async fn text(&self, args: &[&str]) -> Result<String, ShellError> {
-        let verb = args.first().copied().unwrap_or("").to_string();
-        let mut cmd = Command::new(&self.bwoc_bin);
-        cmd.current_dir(&self.workspace)
-            .args(args)
-            .env("BWOC_WORKSPACE", &self.workspace);
+    /// Run `bwoc <args...> [-- <operands...>]` for verbs without a `--json`
+    /// twin; return stdout. Client-supplied values belong in `operands`.
+    pub async fn text(&self, args: &[&str], operands: &[&str]) -> Result<String, ShellError> {
+        self.run(args, false, operands).await
+    }
 
-        let out = cmd.output().await.map_err(|source| ShellError::Spawn {
-            bin: self.bwoc_bin.clone(),
-            source,
-        })?;
+    async fn run(
+        &self,
+        args: &[&str],
+        json: bool,
+        operands: &[&str],
+    ) -> Result<String, ShellError> {
+        let out = Command::new(&self.bwoc_bin)
+            .current_dir(&self.workspace)
+            .args(argv(args, json, operands))
+            // Keep the workspace explicit so the child never guesses.
+            .env("BWOC_WORKSPACE", &self.workspace)
+            .output()
+            .await
+            .map_err(|source| ShellError::Spawn {
+                bin: self.bwoc_bin.clone(),
+                source,
+            })?;
 
         if !out.status.success() {
             return Err(ShellError::NonZero {
-                verb,
+                verb: args.first().copied().unwrap_or("").to_string(),
                 code: out.status.code().unwrap_or(-1),
                 stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
             });

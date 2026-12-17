@@ -8,7 +8,7 @@
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg">
   <img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-dea584">
   <img alt="MCP" src="https://img.shields.io/badge/protocol-MCP-1f6feb">
-  <img alt="Release" src="https://img.shields.io/badge/release-v1.2.1-brightgreen">
+  <img alt="Release" src="https://img.shields.io/badge/release-v1.2.2-brightgreen">
   <img alt="CI" src="https://github.com/bemindlabs/bwoc-mcp/actions/workflows/ci.yml/badge.svg">
   <img alt="Part of BWOC" src="https://img.shields.io/badge/part%20of-BWOC-6f42c1">
 </p>
@@ -92,15 +92,31 @@ Or wire it by hand (and the only way to enable the write/exec tiers today — ad
 }
 ```
 
-HTTP (public hosting) — requires `--features http` and a bearer token:
+HTTP (public hosting) — requires `--features http` and a bearer token, read from `BWOC_MCP_TOKEN` so that it does not show in the process list:
 
 ```bash
-bwoc-mcp --transport http --http-addr 127.0.0.1:8765 --http-token "$BWOC_MCP_TOKEN"
+bwoc-mcp --transport http --http-addr 127.0.0.1:8765
 ```
+
+## Other clients
+
+Setup pages with config samples, and what was and was not tested:
+
+| Client | Works with `bwoc-mcp`? |
+|---|---|
+| [Grok Bot](docs/clients/grok-bot.md) | Over HTTPS only. The Grok CLI works locally over stdio |
+| [Claude Duet](docs/clients/claude-duet.md) | Through Claude Code on the Mac (not tested from Duet), or a custom connector over public HTTPS |
+| [Meta Muse](docs/clients/meta-muse.md) | Muse Code: yes by Meta's docs, not tested. Muse assistant: not confirmed |
+| [OpenBot](docs/clients/openbot.md) | Over stdio by its app code, not tested |
+| [Mind](docs/clients/mind.md) | No. The page has a proposed change for Mind |
+
+> [!WARNING]
+> Read-only is not private. Anyone with the HTTP token can read every agent inbox
+> and every memory entry. See [before you make it reachable from outside](docs/clients/README.md#before-you-make-it-reachable-from-outside).
 
 ## Status
 
-**v1.2.1.** Both transports (**stdio** + **Streamable HTTP** with bearer auth),
+**v1.2.2.** Both transports (**stdio** + **Streamable HTTP** with bearer auth),
 the **full 24-tool catalog** (read open; write / exec / lifecycle gated), and
 MCP **resources** (`bwoc://agents|fleet|info`) + **prompts** (`delegate`,
 `fleet_review`) are shipped and tested (clippy clean), and a nightly CLI
