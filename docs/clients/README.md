@@ -42,7 +42,8 @@ call to one that is off is refused with the name of the flag that enables it.
 | Different tokens or rights per person | No. Everyone who has the token has the same access |
 | Workspaces | One per process. Run one process, port and token for each workspace |
 | TLS | None. It speaks plain HTTP, so HTTPS must come from a proxy in front |
-| `Host` and `Origin` from a proxy | Accepted when a token is set |
+| `Host` from a proxy | Rewritten so rmcp's rebinding guard accepts it, but only when a token is set. Without one, a proxied `Host` gets `403` |
+| `Origin` | Not checked. `bwoc-mcp` never reads it, and rmcp 3.4.1 does not reject an empty origin allowlist |
 
 HTTP is a build option. Release binaries include it. A plain `cargo build` does
 not: build with `--features http`, or the command below stops with an error that

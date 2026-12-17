@@ -11,6 +11,7 @@
 //! team/task/inbox; see `docs/PLAN.md` §Phase 3.
 
 use crate::bridge::Bridge;
+use crate::bridge::shell::ShellError;
 use crate::cli::Posture;
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler, handler::server::router::tool::ToolRouter,
@@ -122,11 +123,19 @@ pub struct MemoryPutArgs {
 ///
 /// The bridge already keeps an option-like value from acting as one; this gives
 /// the caller a clear error. The path check is not redundant: `bwoc team create`
-/// writes `<id>.toml` without checking the id, so `../x` left the workspace. On
-/// Windows `D:x` would too; elsewhere `:` is an ordinary character (`adr:001`).
+/// writes `.bwoc/teams/<id>.toml` without checking the id, so `../../x` left the
+/// workspace (`../x` only reached `.bwoc/x.toml`, still inside it) and an empty id
+/// wrote `.bwoc/teams/.toml`. On Windows `D:x` would escape too; elsewhere `:` is
+/// an ordinary character (`adr:001`).
 fn is_name(field: &str, value: &str) -> Result<(), McpError> {
     not_an_option(field, value)?;
     let drive = cfg!(windows) && value.contains(':');
+    if value.trim().is_empty() {
+        return Err(McpError::invalid_params(
+            format!("`{field}` must not be empty"),
+            None,
+        ));
+    }
     if value.contains(['/', '\\']) || drive || value == "." || value == ".." {
         return Err(McpError::invalid_params(
             format!("`{field}` must be a name, not a path"),
@@ -144,6 +153,20 @@ fn not_an_option(field: &str, value: &str) -> Result<(), McpError> {
         ));
     }
     Ok(())
+}
+
+/// A non-zero `bwoc` exit means the request was wrong — an unknown agent, a
+/// missing team, a task id that is not in the team. Report that as a bad
+/// argument so the host shows the text, instead of as a server fault. Failing to
+/// spawn `bwoc`, or output that is not JSON, stays an internal error: those are
+/// the server's environment, not the caller's input.
+fn shell_error(e: ShellError) -> McpError {
+    match &e {
+        ShellError::NonZero { .. } => McpError::invalid_params(e.to_string(), None),
+        ShellError::Spawn { .. } | ShellError::Json { .. } => {
+            McpError::internal_error(e.to_string(), None)
+        }
+    }
 }
 
 // ---- tools -----------------------------------------------------------------
@@ -475,7 +498,7 @@ impl BwocMcp {
             Ok(v) => Ok(CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&v).unwrap_or_else(|_| v.to_string()),
             )])),
-            Err(e) => Err(McpError::internal_error(e.to_string(), None)),
+            Err(e) => Err(shell_error(e)),
         }
     }
 
@@ -486,7 +509,7 @@ impl BwocMcp {
     ) -> Result<CallToolResult, McpError> {
         match self.bridge.text(args, operands).await {
             Ok(s) => Ok(CallToolResult::success(vec![ContentBlock::text(s)])),
-            Err(e) => Err(McpError::internal_error(e.to_string(), None)),
+            Err(e) => Err(shell_error(e)),
         }
     }
 
@@ -650,7 +673,8 @@ impl ServerHandler for BwocMcp {
 
 #[cfg(test)]
 mod tests {
-    use super::is_name;
+    use super::{is_name, shell_error};
+    use crate::bridge::shell::ShellError;
 
     /// A unit test, because the stdio tests need a POSIX stub and do not run on
     /// Windows, the one platform where `D:x` is a path.
@@ -660,5 +684,35 @@ mod tests {
         assert!(is_name("team", "a\\b").is_err());
         assert!(is_name("team", "../x").is_err());
         assert!(is_name("team", "core-team").is_ok());
+    }
+
+    /// An empty name reached `bwoc team create`, which wrote `.bwoc/teams/.toml`.
+    #[test]
+    fn empty_name_is_refused() {
+        assert!(is_name("team", "").is_err());
+        assert!(is_name("team", "   ").is_err());
+    }
+
+    /// A non-zero `bwoc` exit is the caller's mistake, not a server fault: hosts
+    /// and models should read it as a bad argument.
+    #[test]
+    fn a_non_zero_bwoc_exit_is_a_bad_argument() {
+        let nonzero = ShellError::NonZero {
+            verb: "task".into(),
+            code: 2,
+            stderr: "task 't0' not found".into(),
+        };
+        assert_eq!(
+            shell_error(nonzero).code,
+            rmcp::model::ErrorCode::INVALID_PARAMS
+        );
+        let spawn = ShellError::Spawn {
+            bin: "bwoc".into(),
+            source: std::io::Error::from(std::io::ErrorKind::NotFound),
+        };
+        assert_eq!(
+            shell_error(spawn).code,
+            rmcp::model::ErrorCode::INTERNAL_ERROR
+        );
     }
 }
