@@ -31,9 +31,9 @@ changing the framework.
 
 | Tier | Tools | Default |
 |---|---|---|
-| Read | `list` · `status` · `fleet` · `info` · `sessions` · `trust` · `team`/`task` · `memory` · `inbox` | ✅ on |
-| Write | `send` · `task add/claim/complete` · note/doc writes | `--allow-write` |
-| Exec | `run` · `chat` (spawns agent backends) | `--allow-exec` |
+| Read | `ping` · `list` · `status` · `fleet` · `info` · `sessions` · `trust` · `peer list` · `team list` · `task list` · `memory list/show` · `inbox read` | ✅ on |
+| Write | `send` · `task add/claim/complete` · `team create` · `memory put` | `--allow-write` |
+| Exec | `run` (spawns an agent backend) | `--allow-exec` |
 | Lifecycle | `new` · `retire` · `start` · `stop` | `--allow-dangerous` |
 
 Read-only by default — mutating tiers are opt-in. See [`docs/PLAN.md`](docs/PLAN.md)

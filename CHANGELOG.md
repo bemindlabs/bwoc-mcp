@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An empty name is refused.** `bwoc_team_create` with `team: ""` reached `bwoc`, which wrote `.bwoc/teams/.toml` and a task file at the teams root. Agent, team and entry names must now contain something other than whitespace.
+- **A `bwoc` command that exits non-zero is reported as a bad argument, not a server fault.** An unknown agent, a missing team or a task id that is not in the team used to arrive as MCP `internal_error` (-32603). It is now `invalid_params` (-32602); failing to spawn `bwoc` and non-JSON output stay internal errors.
+- **The README tier table lists the tools that exist.** It named a `chat` tool and "note/doc writes", neither of which `tools/list` returns, and left out `peer list`, `team create` and `memory put`.
+- **`docs/clients/` states the `Host` and `Origin` behaviour correctly.** `Host` is rewritten only when a token is set, and `Origin` is never checked, rather than both being "accepted when a token is set".
+
 ## [1.2.2] - 2026-12-16
 
 ### Security
