@@ -7,8 +7,9 @@ on:
 permissions:
   contents: write
 
-# A tag is published once. A second run for the same tag queues behind the
-# first instead of racing it for the same asset names.
+# A tag is published once. A second run for the same tag waits for the first
+# instead of racing it for the same asset names. GitHub keeps one pending run
+# per group: a third run replaces the pending second.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -91,6 +92,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+      # v7, not v8: v8 refuses a digest mismatch by default and stops
+      # decompressing non-zipped downloads, and this job's first real run is
+      # the next tag. Move to v8 deliberately, after one release with v7.
       - uses: actions/download-artifact@v7
         with:
           path: artifacts
