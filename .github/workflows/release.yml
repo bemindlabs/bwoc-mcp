@@ -7,12 +7,19 @@ on:
 permissions:
   contents: write
 
+# A tag is published once. A second run for the same tag queues behind the
+# first instead of racing it for the same asset names.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   build:
     name: ${{ matrix.target }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -60,14 +67,14 @@ jobs:
           echo "ASSET=$pkg" >> "$GITHUB_ENV"
 
       - name: Attach to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ env.ASSET }}
           fail_on_unmatched_files: true
 
       # Raw binary for the .mcpb desktop-extension pack job (below).
       - name: Upload raw binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/bwoc-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
@@ -81,9 +88,10 @@ jobs:
     name: pack .mcpb
     needs: build
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           path: artifacts
       - name: Stage server binaries
@@ -104,7 +112,7 @@ jobs:
           npx -y @anthropic-ai/mcpb@2.1.2 validate mcpb/manifest.json
           npx -y @anthropic-ai/mcpb@2.1.2 pack mcpb bwoc-mcp.mcpb
       - name: Attach .mcpb to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: bwoc-mcp.mcpb
           fail_on_unmatched_files: true
