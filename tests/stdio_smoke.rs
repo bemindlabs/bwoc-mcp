@@ -354,3 +354,15 @@ echo "{\"token\":\"${BWOC_MCP_TOKEN+set}\",\"workspace\":\"${BWOC_WORKSPACE+set}
     assert_eq!(env["workspace"], "set", "{text}");
     assert_eq!(env["token"], "", "{text}");
 }
+
+#[test]
+fn help_does_not_print_the_http_token() {
+    let out = Command::new(env!("CARGO_BIN_EXE_bwoc-mcp"))
+        .arg("--help")
+        .env("BWOC_MCP_TOKEN", "synthetic-value")
+        .output()
+        .unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("BWOC_MCP_TOKEN"), "{help}");
+    assert!(!help.contains("synthetic-value"), "{help}");
+}

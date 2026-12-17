@@ -88,6 +88,8 @@ If you still want remote access:
    separate OS user or in a container that cannot read your other files.
 3. Do not add `--allow-write`, `--allow-exec` or `--allow-dangerous`.
    `--allow-exec` lets a token holder run agents on your machine.
+   Those agents run as the same OS user as the server, so they can also read
+   its token from the running process.
 4. Use a long random token for each workspace. To revoke it, restart the server
    with a new one.
 5. Prefer a private network to a public address. If it must be public, limit the

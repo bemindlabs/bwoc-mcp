@@ -31,7 +31,7 @@ pub struct Cli {
 
     /// Bearer token required by the `http` transport. If unset, HTTP refuses to
     /// start unless --http-insecure is given (never expose write/exec unauthed).
-    #[arg(long, env = "BWOC_MCP_TOKEN")]
+    #[arg(long, env = "BWOC_MCP_TOKEN", hide_env_values = true)]
     pub http_token: Option<String>,
 
     /// Allow the HTTP transport to start without a bearer token. Loopback +
