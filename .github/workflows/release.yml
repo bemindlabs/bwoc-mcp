@@ -18,8 +18,29 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # One job creates the release, as a draft, before any build starts: five
+  # matrix legs calling the release API at once otherwise race to create the
+  # same release, and the losers fail. Draft keeps it off `releases/latest`
+  # until every asset is attached.
+  prepare:
+    name: create draft release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create the release as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
+
   build:
     name: ${{ matrix.target }}
+    needs: prepare
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -64,14 +85,17 @@ jobs:
         run: |
           bin="target/${{ matrix.target }}/release/bwoc-mcp.exe"
           pkg="bwoc-mcp-${{ matrix.target }}.zip"
-          7z a "$pkg" "$bin"
+          # From the binary's directory, so the archive carries it at its root
+          # like the unix tarball, not under target/<triple>/release/.
+          ( cd "$(dirname "$bin")" && 7z a "$OLDPWD/$pkg" bwoc-mcp.exe )
           echo "ASSET=$pkg" >> "$GITHUB_ENV"
 
-      - name: Attach to release
+      - name: Attach to the draft release
         uses: softprops/action-gh-release@v3
         with:
           files: ${{ env.ASSET }}
           fail_on_unmatched_files: true
+          draft: true
 
       # Raw binary for the .mcpb desktop-extension pack job (below).
       - name: Upload raw binary artifact
@@ -115,8 +139,24 @@ jobs:
           # Pinned: a tagged release must not change with upstream; bump on purpose.
           npx -y @anthropic-ai/mcpb@2.1.2 validate mcpb/manifest.json
           npx -y @anthropic-ai/mcpb@2.1.2 pack mcpb bwoc-mcp.mcpb
-      - name: Attach .mcpb to release
+      - name: Attach .mcpb to the draft release
         uses: softprops/action-gh-release@v3
         with:
           files: bwoc-mcp.mcpb
           fail_on_unmatched_files: true
+          draft: true
+
+  # Publishing is its own step, after every asset is attached. If any leg
+  # failed, this never runs and the release stays a draft: incomplete beats
+  # advertised-and-incomplete. `--latest` moves the `releases/latest` URL,
+  # which the README points at, only now.
+  publish:
+    name: publish the release
+    needs: [build, pack-mcpb]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
