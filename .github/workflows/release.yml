@@ -32,6 +32,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Re-running a failed release must not fail here: if the draft (or the
+          # published release) already exists, keep it and go on to the uploads.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && exit 0
           gh release create "$GITHUB_REF_NAME" \
             --draft \
             --verify-tag \
