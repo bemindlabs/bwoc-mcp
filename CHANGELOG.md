@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The release workflow's two Node-20 actions are gone and the jobs are bounded.** `softprops/action-gh-release` v2 → v3; `actions/upload-artifact` and `actions/download-artifact` v4 → v7 (v8 is a larger change and waits for one release on v7). `actions/checkout` stays at v5. Each job has a time limit, and a second run for the same tag waits instead of racing the first for the same asset names.
+
 ## [1.2.2] - 2026-12-16
 
 ### Security
