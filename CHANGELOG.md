@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **A release is published only once every asset is attached.** The five build legs used to attach to a release that went live with the first upload, so `releases/latest` could advertise a release missing a target or the `.mcpb`. One job now creates it as a draft, the legs and the pack job attach to the draft, and a final job publishes it with generated notes. The Windows `.zip` now holds `bwoc-mcp.exe` at its root, like the unix tarball.
 - **The release workflow's two Node-20 actions are gone and the jobs are bounded.** `softprops/action-gh-release` v2 → v3; `actions/upload-artifact` and `actions/download-artifact` v4 → v7 (v8 is a larger change and waits for one release on v7). `actions/checkout` stays at v5. Each job has a time limit, and a second run for the same tag waits instead of racing the first for the same asset names.
 
 ## [1.2.2] - 2026-12-16
