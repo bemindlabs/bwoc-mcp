@@ -18,10 +18,12 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # One job creates the release, as a draft, before any build starts: five
-  # matrix legs calling the release API at once otherwise race to create the
-  # same release, and the losers fail. Draft keeps it off `releases/latest`
-  # until every asset is attached.
+  # One job creates the release, as a draft, before any build starts. Five
+  # matrix legs each calling the release API would otherwise all try to create
+  # it (the action retries a 422 and adopts the winner, but the release would
+  # carry no notes of ours and its draft state would be whichever leg won).
+  # Created here once, it is a draft with generated notes from the start, and
+  # stays off `releases/latest` until every asset is attached.
   prepare:
     name: create draft release
     runs-on: ubuntu-latest
@@ -162,4 +164,6 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        # No checkout in this job: name the repo explicitly, or gh looks for a
+        # git remote and aborts.
+        run: gh release edit -R "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" --draft=false --latest
